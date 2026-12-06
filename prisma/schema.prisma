@@ -1,0 +1,75 @@
+// Prisma schema for PaisaTrack (MongoDB).
+// MongoDB has no SQL migrations, so we sync this file to the database with: npx prisma db push
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+model User {
+  id           String    @id @default(auto()) @map("_id") @db.ObjectId
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  expenses     Expense[] // one-to-many: a user has many expenses
+  budgets      Budget[]  // one-to-many: a user has many budgets
+}
+
+model Category {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  name     String    @unique
+  color    String    @default("#f28c28")
+  expenses Expense[] // one-to-many: a category has many expenses
+  budgets  Budget[]
+}
+
+model Tag {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  name       String    @unique
+  expenseIds String[]  @db.ObjectId
+  expenses   Expense[] @relation(fields: [expenseIds], references: [id]) // many-to-many with Expense
+}
+
+model Expense {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  title      String
+  amount     Int // in PKR
+  date       DateTime
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  userId     String   @db.ObjectId
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  categoryId String   @db.ObjectId
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  tagIds     String[] @db.ObjectId
+  tags       Tag[]    @relation(fields: [tagIds], references: [id]) // many-to-many with Tag
+
+  @@index([userId, date])
+}
+
+model Budget {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  month      String // "2026-12"
+  limit      Int // in PKR
+  userId     String   @db.ObjectId
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  categoryId String   @db.ObjectId
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId, month])
+}
